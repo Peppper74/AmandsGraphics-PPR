@@ -19,6 +19,9 @@ public sealed class GraphicsController : MonoBehaviour
     private static bool _reapplyPending;
     private static float _reapplyAt;
 
+    private static bool _nvgRepushPending;
+    private static float _nvgRepushAt;
+
     /// <summary>Current master switch state — config edits re-apply through SetMode only when this is on.</summary>
     public static bool IsModeOn => _graphicsMode;
 
@@ -27,6 +30,13 @@ public sealed class GraphicsController : MonoBehaviour
     {
         _reapplyPending = true;
         _reapplyAt = Time.time + 0.15f;
+    }
+
+    /// <summary>NVG-specific re-push: rebuilds the effect's command buffer, so it must not run on every edit.</summary>
+    public static void RequestNvgRepush()
+    {
+        _nvgRepushPending = true;
+        _nvgRepushAt = Time.time + 0.6f;
     }
 
     public void Update()
@@ -48,11 +58,14 @@ public sealed class GraphicsController : MonoBehaviour
             if (_reapplyPending && Time.time >= _reapplyAt)
             {
                 _reapplyPending = false;
-                if (_graphicsMode)
-                {
-                    SetMode(true, "config change");
-                    if (NvgControl.Tuning) NvgControl.PushAll();
-                }
+                if (_graphicsMode) SetMode(true, "config change");
+            }
+
+            // NVG rebuilds its command buffer, so it is repushed only on its own settings, not on every edit
+            if (_nvgRepushPending && Time.time >= _nvgRepushAt)
+            {
+                _nvgRepushPending = false;
+                if (_graphicsMode) NvgControl.PushAll();
             }
 
             // cheap heartbeat: proves the controller runs and whether the renderer is resolvable yet

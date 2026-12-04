@@ -135,6 +135,12 @@ public sealed class AmandsPlugin : BasePlugin
         // Any config edit (F12 sliders included) re-applies the whole set; debounced in the controller
         Config.SettingChanged += (_, __) => GraphicsController.RequestReapply("config change");
 
+        // NVG rebuilds a command buffer - only its own settings trigger that, and at a slower rate
+        NvgEnabled.SettingChanged += (_, __) => GraphicsController.RequestNvgRepush();
+        NvgNoiseIntensity.SettingChanged += (_, __) => GraphicsController.RequestNvgRepush();
+        NvgIntensity.SettingChanged += (_, __) => GraphicsController.RequestNvgRepush();
+        NvgUseNoise.SettingChanged += (_, __) => GraphicsController.RequestNvgRepush();
+
         TryEnable(new PlayerInitPatch(), "Player.Init");
         TryEnable(new OpticSightPatch(), "OpticSight.OnEnable");
 

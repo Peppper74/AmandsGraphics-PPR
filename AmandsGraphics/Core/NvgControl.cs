@@ -1,23 +1,28 @@
 using System;
-using System.Reflection;
 using RenderStackStructure.ImageEffects.NightVisionStructure;
-using SPTushonka.Reflection.Patching;
-using UnityEngine.Rendering;
 
 namespace AmandsGraphics.Core;
 
 /// <summary>
 /// Night vision tuning (4.1 NVGNoiseIntensity / NVGAmbientContrast).
 ///
-/// Measured facts: the effect's property setters are never called (0 hits in a full raid), and values
-/// written from the outside are overwritten. The client feeds the shader through the material and a
-/// setup command buffer built by ApplySettings / RebuildSetupCommandBuffer, so the tuned values are
-/// pushed right after those run — material first, then appended to the command buffer so they execute
-/// after the game's own SetFloat calls.
+/// Measured facts: the client never calls the effect's setters nor ApplySettings/RebuildSetupCommandBuffer
+/// during a raid, so the setup buffer keeps the values it was built with. The mod therefore writes the
+/// properties and rebuilds the buffer itself.
+///
+/// Two rules learned the hard way:
+///  - the original values are captured before the first write and restored when the feature is turned
+///    off, otherwise the tuned look sticks forever;
+///  - the rebuild is expensive and touches live render resources, so it only runs on NVG setting changes,
+///    not on every config edit.
 /// </summary>
 internal static class NvgControl
 {
     public static bool Tuning { get; private set; }
+
+    private static bool _baseline;
+    private static float _noise, _intensity;
+    private static bool _useNoise;
 
     private static int _nextLog;
     private static bool _inPush;
@@ -34,6 +39,16 @@ internal static class NvgControl
             return;
         }
 
+        if (on)
+        {
+            if (!_baseline) Capture(effect);
+            Push(effect);
+        }
+        else if (_baseline)
+        {
+            Restore(effect);
+        }
+
         detail = $"tuning={(on ? "on" : "off")} noise={Safe(() => effect.NoiseIntensity)} intensity={Safe(() => effect.Intensity)}";
     }
 
@@ -44,21 +59,47 @@ internal static class NvgControl
         return $"tuning={Tuning} noise={Safe(() => effect.NoiseIntensity)} intensity={Safe(() => effect.Intensity)}";
     }
 
-    /// <summary>
-    /// Sets the effect properties and rebuilds its setup command buffer. Measured: the client never
-    /// calls the setters nor ApplySettings/RebuildSetupCommandBuffer during a raid, so the buffer keeps
-    /// whatever values it was built with — the only way to change them is to write the properties and
-    /// rebuild the buffer ourselves.
-    /// </summary>
-    public static void Push(NightVision effect)
+    /// <summary>Re-applies the tuned values (NVG settings changed while the feature is on).</summary>
+    public static void PushAll()
     {
-        if (!Tuning || effect == null) return;
-        if (_inPush) return;   // ApplySettings/Rebuild can call back into the effect; never re-enter
+        if (!Tuning) return;
+        Push(RenderStackBridge.EffectAs<NightVision>(RenderStackBridge.MainRenderer(), typeof(NightVision)));
+        Push(RenderStackBridge.EffectAs<NightVision>(RenderStackBridge.OpticRenderer(), typeof(NightVision)));
+    }
+
+    private static void Capture(NightVision effect)
+    {
+        try
+        {
+            _noise = effect.NoiseIntensity;
+            _intensity = effect.Intensity;
+            _useNoise = effect.UseNoise;
+            _baseline = true;
+            ALog.Info($"[ags] nvg baseline: noise={_noise:0.##} intensity={_intensity:0.##} useNoise={_useNoise}");
+        }
+        catch (Exception ex)
+        {
+            ALog.Warn($"[ags] nvg baseline read failed: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    private static void Push(NightVision effect)
+    {
+        if (!Tuning || effect == null || _inPush) return;
         _inPush = true;
 
         try
         {
-            PushInternal(effect);
+            float noise = Plugin.AmandsPlugin.NvgNoiseIntensity != null ? Plugin.AmandsPlugin.NvgNoiseIntensity.Value : 0.8f;
+            float intensity = Plugin.AmandsPlugin.NvgIntensity != null ? Plugin.AmandsPlugin.NvgIntensity.Value : 1f;
+            bool useNoise = Plugin.AmandsPlugin.NvgUseNoise == null || Plugin.AmandsPlugin.NvgUseNoise.Value;
+
+            Apply(effect, useNoise ? noise : 0f, intensity, useNoise);
+            ALog.Info($"[ags] nvg pushed: noise={(useNoise ? noise : 0f):0.##} intensity={intensity:0.##} keyword={(useNoise ? "on" : "off")}");
+        }
+        catch (Exception ex)
+        {
+            ALog.Warn($"[ags] nvg push failed: {ex.GetType().Name}: {ex.Message}");
         }
         finally
         {
@@ -66,52 +107,35 @@ internal static class NvgControl
         }
     }
 
-    private static void PushInternal(NightVision effect)
+    private static void Restore(NightVision effect)
     {
-        float noise = Plugin.AmandsPlugin.NvgNoiseIntensity != null ? Plugin.AmandsPlugin.NvgNoiseIntensity.Value : 0.8f;
-        float intensity = Plugin.AmandsPlugin.NvgIntensity != null ? Plugin.AmandsPlugin.NvgIntensity.Value : 1f;
-        bool useNoise = Plugin.AmandsPlugin.NvgUseNoise == null || Plugin.AmandsPlugin.NvgUseNoise.Value;
-
-        string result = null;
         try
         {
-            effect.NoiseIntensity = noise;
-            effect.Intensity = intensity;
-            effect.UseNoise = useNoise;
-            result = $"noise={Safe(() => effect.NoiseIntensity)} intensity={Safe(() => effect.Intensity)}";
+            Apply(effect, _noise, _intensity, _useNoise);
+            ALog.Info($"[ags] nvg restored: noise={_noise:0.##} intensity={_intensity:0.##} useNoise={_useNoise}");
         }
         catch (Exception ex)
         {
-            ALog.Warn($"[ags] nvg property write failed: {ex.GetType().Name}: {ex.Message}");
-            return;
-        }
-
-        try { effect.ApplySettings(); }
-        catch (Exception ex) { ALog.Warn($"[ags] nvg ApplySettings failed: {ex.GetType().Name}"); }
-
-        try
-        {
-            effect.RebuildSetupCommandBuffer();
-            ALog.Info($"[ags] nvg pushed: {result} (buffer rebuilt)");
-        }
-        catch (Exception ex)
-        {
-            ALog.Warn($"[ags] nvg rebuild failed: {ex.GetType().Name}: {ex.Message}; got {result}");
+            ALog.Warn($"[ags] nvg restore failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
-    public static void PushAll()
+    /// <summary>Writes the effect properties, toggles the noise keyword on the material and rebuilds the buffer.</summary>
+    private static void Apply(NightVision effect, float noise, float intensity, bool useNoise)
     {
-        Push(RenderStackBridge.EffectAs<NightVision>(RenderStackBridge.MainRenderer(), typeof(NightVision)));
-        Push(RenderStackBridge.EffectAs<NightVision>(RenderStackBridge.OpticRenderer(), typeof(NightVision)));
-    }
+        effect.NoiseIntensity = noise;
+        effect.Intensity = intensity;
+        effect.UseNoise = useNoise;
 
-    private static void Note(string what)
-    {
-        int now = Environment.TickCount;
-        if (now < _nextLog) return;
-        _nextLog = now + 5000;
-        ALog.Info($"[ags] nvg pushed to shader: {what}");
+        var material = effect._material;
+        if (material != null)
+        {
+            if (useNoise) material.EnableKeyword(NightVision.NightVisionNoiseKeyword);
+            else material.DisableKeyword(NightVision.NightVisionNoiseKeyword);
+        }
+
+        try { effect.ApplySettings(); } catch { }
+        effect.RebuildSetupCommandBuffer();
     }
 
     private static string Safe(Func<float> read)
