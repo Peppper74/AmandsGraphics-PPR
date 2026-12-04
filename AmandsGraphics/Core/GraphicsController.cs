@@ -133,5 +133,15 @@ public sealed class GraphicsController : MonoBehaviour
                 ALog.Warn($"[ags] hbao NOT applied: {detail}");
         }
         catch (Exception ex) { ALog.Warn($"[ags] hbao failed: {ex.GetType().Name}: {ex.Message}"); }
+
+        try
+        {
+            bool nvg = on && AmandsPlugin.NvgEnabled != null && AmandsPlugin.NvgEnabled.Value;
+            if (NvgControl.Apply(nvg, out var detail))
+                ALog.Info($"[ags] nvg({(nvg ? "on" : "off")}): {detail}");
+            else
+                ALog.Warn($"[ags] nvg NOT applied: {detail}");
+        }
+        catch (Exception ex) { ALog.Warn($"[ags] nvg failed: {ex.GetType().Name}: {ex.Message}"); }
     }
 }

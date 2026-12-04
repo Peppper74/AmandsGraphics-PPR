@@ -43,6 +43,11 @@ public sealed class AmandsPlugin : BasePlugin
     public static ConfigEntry<bool> HbaoEnabled;
     public static ConfigEntry<float> HbaoIntensity;
 
+    public static ConfigEntry<bool> NvgEnabled;
+    public static ConfigEntry<float> NvgNoiseIntensity;
+    public static ConfigEntry<float> NvgIntensity;
+    public static ConfigEntry<bool> NvgUseNoise;
+
     public override void Load()
     {
         Logger = Log;
@@ -99,6 +104,14 @@ public sealed class AmandsPlugin : BasePlugin
         HbaoEnabled = Config.Bind("HBAO", "Enabled", false, "Ambient occlusion (RenderStack HbaoFeature)");
         HbaoIntensity = Config.Bind("HBAO", "Intensity", 1f,
             new ConfigDescription("", new AcceptableValueRange<float>(0f, 4f)));
+
+        NvgEnabled = Config.Bind("NVG", "Enabled", false,
+            "Night vision tuning (4.1 NVGNoiseIntensity / NVGAmbientContrast)");
+        NvgNoiseIntensity = Config.Bind("NVG", "Noise Intensity", 0.8f,
+            new ConfigDescription("", new AcceptableValueRange<float>(0f, 2f)));
+        NvgIntensity = Config.Bind("NVG", "Intensity", 1f,
+            new ConfigDescription("Overall NVG brightness", new AcceptableValueRange<float>(0.2f, 3f)));
+        NvgUseNoise = Config.Bind("NVG", "Use Noise", true, "");
 
         try
         {
