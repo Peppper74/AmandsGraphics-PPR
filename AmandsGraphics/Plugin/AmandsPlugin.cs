@@ -25,10 +25,20 @@ public sealed class AmandsPlugin : BasePlugin
     public static ConfigEntry<bool> DOFEnabled;
     public static ConfigEntry<bool> SurroundDof;
     public static ConfigEntry<float> SurroundDofZoom;
+    public static ConfigEntry<float> SurroundDofSpeed;
     public static ConfigEntry<float> DOFAperture;
     public static ConfigEntry<float> DOFMaxBlur;
     public static ConfigEntry<float> DOFFocusDistance;
     public static ConfigEntry<float> DOFFocusRange;
+
+    public static ConfigEntry<bool> BloomEnabled;
+    public static ConfigEntry<float> BloomIntensity;
+    public static ConfigEntry<bool> SharpenEnabled;
+    public static ConfigEntry<float> SharpenStrength;
+    public static ConfigEntry<bool> TonemapEnabled;
+    public static ConfigEntry<float> TonemapContrast;
+    public static ConfigEntry<float> TonemapBalance;
+    public static ConfigEntry<bool> VintageEnabled;
 
     public override void Load()
     {
@@ -57,6 +67,8 @@ public sealed class AmandsPlugin : BasePlugin
             "Blur everything except the sight picture while aiming through an optic (4.1 SurroundDepthOfField)");
         SurroundDofZoom = Config.Bind("Depth of field", "SurroundDOF Zoom", 2f,
             new ConfigDescription("Minimum optic zoom for SurroundDOF to engage", new AcceptableValueRange<float>(1f, 25f)));
+        SurroundDofSpeed = Config.Bind("Depth of field", "SurroundDOF Speed", 6f,
+            new ConfigDescription("How fast the blur ramps in and out", new AcceptableValueRange<float>(0.5f, 32f)));
         DOFAperture = Config.Bind("Depth of field", "Aperture", 8f,
             new ConfigDescription("Lower = shallower depth of field", new AcceptableValueRange<float>(0.01f, 128f)));
         DOFMaxBlur = Config.Bind("Depth of field", "MaxBlur", 1.5f,
@@ -66,6 +78,20 @@ public sealed class AmandsPlugin : BasePlugin
                 new AcceptableValueRange<float>(0.01f, 1f)));
         DOFFocusRange = Config.Bind("Depth of field", "FocusRange", 0.25f,
             new ConfigDescription("Band around the focus point that stays sharp", new AcceptableValueRange<float>(0f, 1f)));
+
+        BloomEnabled = Config.Bind("Post effects", "Bloom", false, "Bloom on the FPS camera");
+        BloomIntensity = Config.Bind("Post effects", "Bloom Intensity", 0.5f,
+            new ConfigDescription("", new AcceptableValueRange<float>(0f, 5f)));
+        SharpenEnabled = Config.Bind("Post effects", "Sharpen", false, "Sharpening filter (4.1 CC_Sharpen)");
+        SharpenStrength = Config.Bind("Post effects", "Sharpen Strength", 1f,
+            new ConfigDescription("", new AcceptableValueRange<float>(0f, 3f)));
+        TonemapEnabled = Config.Bind("Post effects", "Tonemapping", false,
+            "Shadow tonemapping (4.1 Prism ACES/Filmic presets cannot be mapped 1:1)");
+        TonemapContrast = Config.Bind("Post effects", "Tonemapping ShadowContrast", 1f,
+            new ConfigDescription("", new AcceptableValueRange<float>(0f, 3f)));
+        TonemapBalance = Config.Bind("Post effects", "Tonemapping ShadowBalance", 0.5f,
+            new ConfigDescription("", new AcceptableValueRange<float>(0f, 1f)));
+        VintageEnabled = Config.Bind("Post effects", "Vintage", false, "Vintage colour grading (4.1 CC_Vintage)");
 
         try
         {
@@ -89,6 +115,10 @@ public sealed class AmandsPlugin : BasePlugin
         // F12 (ConfigurationManager) edits must take effect without re-toggling the mode
         MotionBlurEnabled.SettingChanged += (_, __) => Reapply("config change");
         DOFEnabled.SettingChanged += (_, __) => Reapply("config change");
+        BloomEnabled.SettingChanged += (_, __) => Reapply("config change");
+        SharpenEnabled.SettingChanged += (_, __) => Reapply("config change");
+        TonemapEnabled.SettingChanged += (_, __) => Reapply("config change");
+        VintageEnabled.SettingChanged += (_, __) => Reapply("config change");
 
         TryEnable(new PlayerInitPatch(), "Player.Init");
         TryEnable(new OpticSightPatch(), "OpticSight.OnEnable");

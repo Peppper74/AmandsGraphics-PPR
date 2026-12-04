@@ -68,5 +68,43 @@ public sealed class GraphicsController : MonoBehaviour
             ALog.Info($"[ags] dof ({(dofOn ? "on" : "off")}): {dofDetail}");
         else
             ALog.Warn($"[ags] dof NOT applied: {dofDetail}");
+
+        ApplyPostEffects(on);
+    }
+
+    /// <summary>Bloom / sharpen / tonemapping / vintage — each follows its own config switch.</summary>
+    private static void ApplyPostEffects(bool on)
+    {
+        try
+        {
+            bool bloom = on && AmandsPlugin.BloomEnabled != null && AmandsPlugin.BloomEnabled.Value;
+            PostEffects.ApplyBloom(bloom, out var bloomDetail);
+            ALog.Info($"[ags] bloom({(bloom ? "on" : "off")}): {bloomDetail}");
+        }
+        catch (Exception ex) { ALog.Warn($"[ags] bloom failed: {ex.GetType().Name}: {ex.Message}"); }
+
+        try
+        {
+            bool sharpen = on && AmandsPlugin.SharpenEnabled != null && AmandsPlugin.SharpenEnabled.Value;
+            PostEffects.ApplySharpen(sharpen, out var detail);
+            ALog.Info($"[ags] sharpen({(sharpen ? "on" : "off")}): {detail}");
+        }
+        catch (Exception ex) { ALog.Warn($"[ags] sharpen failed: {ex.GetType().Name}: {ex.Message}"); }
+
+        try
+        {
+            bool tonemap = on && AmandsPlugin.TonemapEnabled != null && AmandsPlugin.TonemapEnabled.Value;
+            PostEffects.ApplyTonemapping(tonemap, out var detail);
+            ALog.Info($"[ags] tonemap({(tonemap ? "on" : "off")}): {detail}");
+        }
+        catch (Exception ex) { ALog.Warn($"[ags] tonemap failed: {ex.GetType().Name}: {ex.Message}"); }
+
+        try
+        {
+            bool vintage = on && AmandsPlugin.VintageEnabled != null && AmandsPlugin.VintageEnabled.Value;
+            PostEffects.ApplyVintage(vintage, out var detail);
+            ALog.Info($"[ags] vintage({(vintage ? "on" : "off")}): {detail}");
+        }
+        catch (Exception ex) { ALog.Warn($"[ags] vintage failed: {ex.GetType().Name}: {ex.Message}"); }
     }
 }
