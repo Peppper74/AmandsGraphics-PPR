@@ -42,7 +42,7 @@ public sealed class GraphicsController : MonoBehaviour
 
             // aim-dependent effects have to run every frame; they no-op unless the mode is on
             SurroundDofFeature.Update(_graphicsMode);
-            NvgControl.Update(_graphicsMode);
+            UpdateNvgMode();
 
             // a config edit while the mode is on re-applies everything (debounced)
             if (_reapplyPending && Time.time >= _reapplyAt)
@@ -56,7 +56,7 @@ public sealed class GraphicsController : MonoBehaviour
             {
                 _nextStatusLog = Time.time + 30f;
                 var renderer = RenderStackBridge.MainRenderer();
-                ALog.Info($"[ags] status: mode={_graphicsMode} renderer={(renderer != null ? "ready" : "none")} renderers={RenderStackBridge.RendererCount()} motionblur={MotionBlurFeature.Describe()} nvg={NvgControl.Describe()}");
+                ALog.Info($"[ags] status: mode={_graphicsMode} renderer={(renderer != null ? "ready" : "none")} renderers={RenderStackBridge.RendererCount()} motionblur={MotionBlurFeature.Describe()} nvg={NvgControl.StatusLine()}");
             }
         }
         catch (Exception ex)
@@ -137,8 +137,21 @@ public sealed class GraphicsController : MonoBehaviour
 
         try
         {
-            NvgControl.Update(on);
+            UpdateNvgMode();
         }
         catch (Exception ex) { ALog.Warn($"[ags] nvg failed: {ex.GetType().Name}: {ex.Message}"); }
+    }
+
+    /// <summary>
+    /// Turns NVG substitution on/off. The effect values themselves are substituted in the patched
+    /// setters, so there is nothing to write here.
+    /// </summary>
+    private static void UpdateNvgMode()
+    {
+        bool want = _graphicsMode && (AmandsPlugin.NvgEnabled != null && AmandsPlugin.NvgEnabled.Value);
+        if (want == NvgControl.Tuning) return;
+
+        NvgControl.SetTuning(want, out var detail);
+        ALog.Info($"[ags] nvg: {detail}");
     }
 }
