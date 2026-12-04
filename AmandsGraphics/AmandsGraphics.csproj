@@ -25,6 +25,8 @@
     <Compile Remove="ConfigurationManagerAttributes.cs" />
     <Compile Remove="Enums/**/*.cs" />
     <Compile Remove="Patches/**/*.cs" />
+    <!-- stage-0 diagnostics kept in the repo as a reference, not compiled (its GUID would clash) -->
+    <Compile Remove="Diag/**/*.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -71,6 +73,14 @@
     </Reference>
     <Reference Include="UnityEngine.TextRenderingModule">
       <HintPath>$(SPTPath)\BepInEx\interop\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(SPTPath)\BepInEx\interop\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.PhysicsModule">
+      <HintPath>$(SPTPath)\BepInEx\interop\UnityEngine.PhysicsModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="UnityEngine.ImageConversionModule">
