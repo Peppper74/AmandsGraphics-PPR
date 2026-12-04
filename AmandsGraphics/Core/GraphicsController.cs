@@ -16,8 +16,18 @@ public sealed class GraphicsController : MonoBehaviour
     private static float _nextStatusLog;
     private static bool _inputBroken;
 
+    private static bool _reapplyPending;
+    private static float _reapplyAt;
+
     /// <summary>Current master switch state — config edits re-apply through SetMode only when this is on.</summary>
     public static bool IsModeOn => _graphicsMode;
+
+    /// <summary>Queues one re-apply; a slider drag fires dozens of changes, so they collapse into one.</summary>
+    public static void RequestReapply(string reason)
+    {
+        _reapplyPending = true;
+        _reapplyAt = Time.time + 0.15f;
+    }
 
     public void Update()
     {
@@ -32,6 +42,13 @@ public sealed class GraphicsController : MonoBehaviour
 
             // aim-dependent effects have to run every frame; they no-op unless the mode is on
             SurroundDofFeature.Update(_graphicsMode);
+
+            // a config edit while the mode is on re-applies everything (debounced)
+            if (_reapplyPending && Time.time >= _reapplyAt)
+            {
+                _reapplyPending = false;
+                if (_graphicsMode) SetMode(true, "config change");
+            }
 
             // cheap heartbeat: proves the controller runs and whether the renderer is resolvable yet
             if (Time.time >= _nextStatusLog)

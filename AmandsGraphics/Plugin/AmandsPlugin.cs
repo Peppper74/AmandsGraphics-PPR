@@ -112,13 +112,8 @@ public sealed class AmandsPlugin : BasePlugin
         if (MotionBlurEnabled.Value)
             GraphicsController.SetMode(true, "config");
 
-        // F12 (ConfigurationManager) edits must take effect without re-toggling the mode
-        MotionBlurEnabled.SettingChanged += (_, __) => Reapply("config change");
-        DOFEnabled.SettingChanged += (_, __) => Reapply("config change");
-        BloomEnabled.SettingChanged += (_, __) => Reapply("config change");
-        SharpenEnabled.SettingChanged += (_, __) => Reapply("config change");
-        TonemapEnabled.SettingChanged += (_, __) => Reapply("config change");
-        VintageEnabled.SettingChanged += (_, __) => Reapply("config change");
+        // Any config edit (F12 sliders included) re-applies the whole set; debounced in the controller
+        Config.SettingChanged += (_, __) => GraphicsController.RequestReapply("config change");
 
         TryEnable(new PlayerInitPatch(), "Player.Init");
         TryEnable(new OpticSightPatch(), "OpticSight.OnEnable");
@@ -137,18 +132,6 @@ public sealed class AmandsPlugin : BasePlugin
         {
             // one dead anchor must cost one feature, not the whole plugin
             Logger.LogWarning($"[ags] patch {name}: FAILED {ex.GetType().Name}: {ex.Message}");
-        }
-    }
-
-    private static void Reapply(string reason)
-    {
-        try
-        {
-            if (GraphicsController.IsModeOn) GraphicsController.SetMode(true, reason);
-        }
-        catch (Exception ex)
-        {
-            Logger?.LogWarning($"[ags] reapply failed: {ex.GetType().Name}: {ex.Message}");
         }
     }
 }
