@@ -123,5 +123,15 @@ public sealed class GraphicsController : MonoBehaviour
             ALog.Info($"[ags] vintage({(vintage ? "on" : "off")}): {detail}");
         }
         catch (Exception ex) { ALog.Warn($"[ags] vintage failed: {ex.GetType().Name}: {ex.Message}"); }
+
+        try
+        {
+            bool hbao = on && AmandsPlugin.HbaoEnabled != null && AmandsPlugin.HbaoEnabled.Value;
+            if (HbaoControl.Apply(hbao, out var detail))
+                ALog.Info($"[ags] hbao({(hbao ? "on" : "off")}): {detail}");
+            else
+                ALog.Warn($"[ags] hbao NOT applied: {detail}");
+        }
+        catch (Exception ex) { ALog.Warn($"[ags] hbao failed: {ex.GetType().Name}: {ex.Message}"); }
     }
 }

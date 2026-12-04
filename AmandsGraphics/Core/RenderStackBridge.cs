@@ -108,6 +108,38 @@ internal static class RenderStackBridge
         try { return e.TryCast<T>(); } catch { return null; }
     }
 
+    /// <summary>
+    /// Feature of the given type (HbaoFeature, Scattering, ...). Features are not image effects and have
+    /// no per-renderer accessor, so the whole feature set is walked and matched by runtime type.
+    /// </summary>
+    public static T FeatureAs<T>(Type featureType) where T : class
+    {
+        var stack = Stack;
+        if (stack == null || featureType == null) return null;
+
+        try
+        {
+            var set = stack._features;
+            var list = set?._features;
+            if (list == null) return null;
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                var feature = list[i];
+                if (feature == null) continue;
+
+                if (feature.GetType() == featureType)
+                    return feature.TryCast<T>();
+            }
+        }
+        catch (Exception ex)
+        {
+            ALog.Warn($"[ags] feature scan failed: {ex.GetType().Name}: {ex.Message}");
+        }
+
+        return null;
+    }
+
     public static int RendererCount()
     {
         try { return _stack?._renderers?.Count ?? -1; } catch { return -1; }

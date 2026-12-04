@@ -40,6 +40,9 @@ public sealed class AmandsPlugin : BasePlugin
     public static ConfigEntry<float> TonemapBalance;
     public static ConfigEntry<bool> VintageEnabled;
 
+    public static ConfigEntry<bool> HbaoEnabled;
+    public static ConfigEntry<float> HbaoIntensity;
+
     public override void Load()
     {
         Logger = Log;
@@ -92,6 +95,10 @@ public sealed class AmandsPlugin : BasePlugin
         TonemapBalance = Config.Bind("Post effects", "Tonemapping ShadowBalance", 0.5f,
             new ConfigDescription("", new AcceptableValueRange<float>(0f, 1f)));
         VintageEnabled = Config.Bind("Post effects", "Vintage", false, "Vintage colour grading (4.1 CC_Vintage)");
+
+        HbaoEnabled = Config.Bind("HBAO", "Enabled", false, "Ambient occlusion (RenderStack HbaoFeature)");
+        HbaoIntensity = Config.Bind("HBAO", "Intensity", 1f,
+            new ConfigDescription("", new AcceptableValueRange<float>(0f, 4f)));
 
         try
         {
