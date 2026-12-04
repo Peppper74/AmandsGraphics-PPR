@@ -21,27 +21,38 @@ internal static class RenderStackBridge
     public const string WeaponCameraName = "Weapon Camera(Clone)";
 
     private static RenderStack _stack;
-    private static float _nextResolve;
 
     public static RenderStack Stack
     {
         get
         {
-            if (_stack != null) return _stack;
-            if (Time.time < _nextResolve) return null;
-            _nextResolve = Time.time + 2f;
-
             try
             {
-                var stack = RenderStackInstance.Instance;
-                if (stack != null)
+                // Never keep a reference across a scene unload: after the raid ends the native stack is
+                // freed and touching it from managed code is an access violation, not an exception.
+                var current = RenderStackInstance.Instance;
+                if (current == null)
                 {
-                    _stack = stack;
+                    if (_stack != null)
+                    {
+                        ALog.Info("[ags] RenderStack released");
+                        // the player and optic come from the raid we just left - drop them too,
+                        // otherwise the next frame reads freed IL2CPP objects
+                        OpticTracker.Reset();
+                    }
+                    _stack = null;
+                    return null;
+                }
+
+                if (_stack == null || _stack.Pointer != current.Pointer)
+                {
+                    _stack = current;
                     ALog.Info($"[ags] RenderStack resolved, initialized={SafeIsInitialized()} renderers={RendererCount()}");
                 }
             }
             catch (Exception ex)
             {
+                _stack = null;
                 ALog.Warn($"[ags] RenderStackInstance failed: {ex.GetType().Name}: {ex.Message}");
             }
 

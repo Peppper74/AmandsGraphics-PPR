@@ -18,7 +18,7 @@ internal static class NvgControl
 {
     public static bool Tuning { get; private set; }
 
-    private static float _nextLog;
+    private static int _nextLog;
 
     public static void SetTuning(bool on, out string detail)
     {
@@ -45,9 +45,11 @@ internal static class NvgControl
     /// <summary>Called from the setter prefixes; throttled so a per-frame setter does not flood the log.</summary>
     public static void NoteSubstitution(string member, float value)
     {
-        float now = UnityEngine.Time.time;
+        // Environment.TickCount, not UnityEngine.Time: a setter can be driven from outside the main
+        // thread's usual path and Unity's Time API is not safe to touch there.
+        int now = Environment.TickCount;
         if (now < _nextLog) return;
-        _nextLog = now + 5f;
+        _nextLog = now + 5000;
         ALog.Info($"[ags] nvg substituting {member}={value:0.##} (game tried another value)");
     }
 
