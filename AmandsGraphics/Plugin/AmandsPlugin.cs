@@ -137,9 +137,8 @@ public sealed class AmandsPlugin : BasePlugin
 
         TryEnable(new PlayerInitPatch(), "Player.Init");
         TryEnable(new OpticSightPatch(), "OpticSight.OnEnable");
-        TryEnable(new NvgNoiseSetterPatch(), "NightVision.set_NoiseIntensity");
-        TryEnable(new NvgIntensitySetterPatch(), "NightVision.set_Intensity");
-        TryEnable(new NvgUseNoiseSetterPatch(), "NightVision.set_UseNoise");
+        TryEnable(new NvgApplySettingsPatch(), "NightVision.ApplySettings");
+        TryEnable(new NvgRebuildSetupPatch(), "NightVision.RebuildSetupCommandBuffer");
 
         Logger.LogInfo("[ags] ready");
     }
