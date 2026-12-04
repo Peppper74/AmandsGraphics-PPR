@@ -20,6 +20,7 @@ internal static class NvgControl
     public static bool Tuning { get; private set; }
 
     private static int _nextLog;
+    private static bool _inPush;
 
     public static void SetTuning(bool on, out string detail)
     {
@@ -52,7 +53,21 @@ internal static class NvgControl
     public static void Push(NightVision effect)
     {
         if (!Tuning || effect == null) return;
+        if (_inPush) return;   // ApplySettings/Rebuild can call back into the effect; never re-enter
+        _inPush = true;
 
+        try
+        {
+            PushInternal(effect);
+        }
+        finally
+        {
+            _inPush = false;
+        }
+    }
+
+    private static void PushInternal(NightVision effect)
+    {
         float noise = Plugin.AmandsPlugin.NvgNoiseIntensity != null ? Plugin.AmandsPlugin.NvgNoiseIntensity.Value : 0.8f;
         float intensity = Plugin.AmandsPlugin.NvgIntensity != null ? Plugin.AmandsPlugin.NvgIntensity.Value : 1f;
         bool useNoise = Plugin.AmandsPlugin.NvgUseNoise == null || Plugin.AmandsPlugin.NvgUseNoise.Value;
@@ -102,33 +117,5 @@ internal static class NvgControl
     private static string Safe(Func<float> read)
     {
         try { return read().ToString("0.##"); } catch { return "?"; }
-    }
-}
-
-/// <summary>Material gets the tuned values right after the game applies its own.</summary>
-public sealed class NvgApplySettingsPatch : ModulePatch
-{
-    protected override MethodBase GetTargetMethod() =>
-        typeof(NightVision).GetMethod(nameof(NightVision.ApplySettings), BindingFlags.Instance | BindingFlags.Public)
-        ?? throw new MissingMethodException(typeof(NightVision).FullName, nameof(NightVision.ApplySettings));
-
-    [PatchPostfix]
-    private static void Postfix(NightVision __instance)
-    {
-        try { NvgControl.Push(__instance); } catch { }
-    }
-}
-
-/// <summary>Tuned values are appended to the setup buffer after the game builds it.</summary>
-public sealed class NvgRebuildSetupPatch : ModulePatch
-{
-    protected override MethodBase GetTargetMethod() =>
-        typeof(NightVision).GetMethod(nameof(NightVision.RebuildSetupCommandBuffer), BindingFlags.Instance | BindingFlags.Public)
-        ?? throw new MissingMethodException(typeof(NightVision).FullName, nameof(NightVision.RebuildSetupCommandBuffer));
-
-    [PatchPostfix]
-    private static void Postfix(NightVision __instance)
-    {
-        try { NvgControl.Push(__instance); } catch { }
     }
 }
