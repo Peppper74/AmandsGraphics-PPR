@@ -32,9 +32,53 @@
 | `[diag] HBAO_Core.ApplyPreset call #N` | legacy HBAO ещё используется |
 | `[diag] local Player.Init seen` | рейд живой, дамп камер выполнен |
 
-## Проверено по метаданным interop (1.3.5.1.48982)
+## Диагностика в игре (1.3.5.1.48982) — факты, а не догадки
 
-Есть и совпадает с 4.x (порт 1:1 после каркасных правок):
+Камеры в рейде (сцена `custom_Scripts`, Таможня):
+
+| Объект | Компоненты | Камера RenderStack |
+|---|---|---|
+| `FPS Camera RS` | `Camera`, `CameraLodBiasController`, `PerfectCullingCamera`, `PerfectCullingCrossSceneSampler`, `BreathController`, `StreamingController` | **MainCamera** |
+| `GameplayCameraOptic(Clone)` | `Camera`, `OpticCameraUpdaterRs`, `CameraLodBiasController`, `EFT.PostEffects.OpticCullingMask` | **OpticCamera** |
+| `Weapon Camera(Clone)` | `Camera`, `RenderStackBehavior`, `CameraLightSwitcher`, `StreamingController` | свой стек (1 эффект) |
+
+Ни на одной камере нет `PrismEffects`, `FastBlur`, `HBAO_Core`, `PostProcess*`, `VolumetricLight`,
+`MBOIT_Scattering`, `NightVision`. Патчи на `PrismEffects.OnEnable`, `FastBlur.Start` и
+`HBAO_Core.ApplyPreset` за две сессии не вызвались **ни разу** — эти типы в сборке есть, но мёртвые.
+Старые якоря по имени объекта («FPS Camera», «BaseOpticCamera(Clone)») больше не совпадают.
+
+Рендер идёт через `RenderStackInstance.Instance` (статический, `initialized=True`):
+`_renderers` = 3 камеры, `_features` = 32 фичи, `_volumeSystem` есть, но `volumes=0 playerVolumes=0`
+(volume-компонентов в сцене нет — всё держится на профилях и per-camera эффектах).
+
+`MainCamera` (FPS), 36 эффектов: `DepthOfField`, `MotionBlur`, `FastBlur`, `RadialBlur`, `NightVision`,
+`Bloom`, `UltimateBloom`, `Autoexposure`, `Tonemapping`, `Sharpen`, `Vintage`, `Vignette`, `FilmicNoise`,
+`Desaturate`, `DoubleVision`, `HueFocus`, `Blend`, `FastVignette`, `Wiggle`, `ColorCorrection`,
+`GradingPostFx`, `CrosshairEffect`, `DeathFade`, `BloodOnScreen`, `Grayscale`, `RainScreenDrops`,
+`ScreenWater`, `VisorEffect`, `InfectionEffect`, `GrenadeFlashScreenEffect`, `EyeBurn`, `FrostbiteEffect`,
+`TearsEffect`, `TextureMask`, `DigitalGlitch`, `InventoryBlur`.
+**`ChromaticAberration` на MainCamera нет** (есть только на оптике).
+
+`OpticCamera`, 9 эффектов: `NightVision`, `Fisheye`, `ChromaticAberration`, `UltimateBloom`,
+`FastVignette`, `PhotographicTonemapper`, `FastBloom`, `TextureMask`, `GradingPostFx`. `DepthOfField`
+на оптике отсутствует.
+
+Фичи (32), важные для мода: `HbaoFeature`, `Scattering`, `VolumetricLighting`, `ThermalVision`,
+`PbrSky`, `AmbientLight`, `Aim`, `ScopeOverlay`, `Clouds`, `Flares`, `LaserBeam`, `Distortion`.
+
+Доступ к эффекту (без дженериков, инстанциация гарантирована):
+`RenderStackInstance.GetImageEffect(CameraType, Type)` / `CameraRenderer.GetImageEffect(Type)`;
+`CameraRenderer._imageEffects` (`ImageEffects`) → `_imageEffects` (список) и `_effectsByType`.
+Настройка значения — `эффект.VolumeValue` (`VolumeValue<T>`) + `IsEnabled`, у параметра есть `Override`
+(та же семантика «мод владеет значением», что `settings.x.Override(...)` в PPv2).
+
+
+
+Типы существуют в metadata и их члены совпадают с 4.x, но на камерах в рейде их **нет**
+(см. выше), поэтому фичи, которые на них опирались, переезжают на RenderStack, а не переносятся 1:1.
+Живыми в рантайме остаются только игровые данные: `Player`, `ProceduralWeaponAnimation`,
+`SightComponent`/`SightNBone`, `EffectsController` (accumulators), `LevelSettings`, `ToDController`,
+`TOD_Sky`, `VolumetricLight` (на оружии), `PreloaderUI`. Список членов ниже — как справочник по API:
 `PrismEffects` (`toneValues`, `secondaryToneValues`, `useLut`, `tonemapType`, `OnEnable`),
 `LevelSettings` (`ZeroLevel`, `SkyColor`, `EquatorColor`, `GroundColor`, `NightVision*`),
 `ToDController` (`AmbientContrast`, `ScatteringBrightnessMultiplier`, `LightColor`),

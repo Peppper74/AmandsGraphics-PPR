@@ -3,7 +3,9 @@ using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
+using Il2CppInterop.Runtime.Injection;
 using SPTushonka.Reflection.Patching;
+using UnityEngine;
 
 namespace AmandsGraphics.Diag;
 
@@ -29,6 +31,22 @@ public sealed class DiagPlugin : BasePlugin
         Enable(new HbaoApplyPresetPatch(), "HBAO_Core.ApplyPreset");
         Enable(new PlayerInitPatch(), "Player.Init");
         Enable(new NightVisionStartSwitchPatch(), "NightVision.StartSwitch");
+
+        // Prism/FastBlur/HBAO anchors are silent when the component is not on the camera any more,
+        // so the camera set is also polled: this is what actually reports the raid camera.
+        try
+        {
+            ClassInjector.RegisterTypeInIl2Cpp<DiagTicker>();
+            var host = new GameObject("AmandsGraphicsDiag");
+            host.hideFlags = HideFlags.HideAndDontSave;
+            UnityEngine.Object.DontDestroyOnLoad(host);
+            host.AddComponent<DiagTicker>();
+            Logger.LogInfo("[diag] camera scanner started");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError($"[diag] camera scanner failed: {ex.GetType().Name}: {ex.Message}");
+        }
 
         Logger.LogInfo("[diag] diagnostics ready");
     }

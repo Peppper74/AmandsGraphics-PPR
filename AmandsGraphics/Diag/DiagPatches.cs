@@ -17,7 +17,7 @@ namespace AmandsGraphics.Diag;
 internal static class CameraDump
 {
     private static readonly HashSet<int> DumpedCameras = new();
-    private static bool _activeVolumesDumped;
+    private static string _activeVolumesSignature;
     private const int MaxItems = 120;
 
     public static void DumpCamera(GameObject go, string source)
@@ -35,6 +35,7 @@ internal static class CameraDump
             DiagRefs.Log.LogInfo($"[diag] --- camera dump ({source}): '{go.name}' ---");
             DumpComponents(go);
             DumpVolume(go);
+            RenderStackDump.Dump(go, source);
         }
         catch (Exception ex)
         {
@@ -99,13 +100,22 @@ internal static class CameraDump
     /// <summary>All volumes currently active in the scene — shows which profile set the FPS camera resolves.</summary>
     public static void ActiveVolumes(string source)
     {
-        if (_activeVolumesDumped) return;
-        _activeVolumesDumped = true;
-
         try
         {
             var all = RenderStackVolume.FindActive();
             int n = all?.Length ?? 0;
+
+            // re-log whenever the resolved set changes (menu -> raid -> optic camera, etc.)
+            var names = new List<string>();
+            for (int i = 0; i < n && i < 40; i++)
+            {
+                var v = all[i];
+                if (v != null) names.Add(Str(() => v.name));
+            }
+            string signature = n + "|" + string.Join(",", names);
+            if (signature == _activeVolumesSignature) return;
+            _activeVolumesSignature = signature;
+
             DiagRefs.Log.LogInfo($"[diag] active RenderStackVolumes ({source}): {n}");
             for (int i = 0; i < n && i < 40; i++)
             {
@@ -231,14 +241,68 @@ internal sealed class PlayerInitPatch : ModulePatch
     {
         try
         {
-            if (__instance == null || !__instance.IsYourPlayer || _localSeen) return;
-            _localSeen = true;
+            if (__instance == null || !__instance.IsYourPlayer) return;
 
-            DiagRefs.Log.LogInfo("[diag] local Player.Init seen - dumping the live camera set");
+            if (!_localSeen)
+            {
+                _localSeen = true;
+                DiagRefs.Log.LogInfo("[diag] local Player.Init seen");
+            }
+
+            // the raid camera is not necessarily up at this exact moment - dump whatever exists now,
+            // the scanner picks up the rest a beat later
             CameraDump.AllCameras("Player.Init");
             CameraDump.ActiveVolumes("Player.Init");
         }
         catch (Exception ex) { DiagRefs.Log.LogWarning($"[diag] Player dump: {ex.GetType().Name}: {ex.Message}"); }
+    }
+}
+
+/// <summary>
+/// Polls the camera set every couple of seconds. This is the anchor that survives the removal of
+/// Prism/FastBlur/HBAO from the camera: it reports the real raid camera and its component list.
+/// </summary>
+public sealed class DiagTicker : MonoBehaviour
+{
+    public DiagTicker(IntPtr ptr) : base(ptr) { }
+
+    private float _nextScan;
+    private int _scans;
+
+    public void Update()
+    {
+        try
+        {
+            float now = Time.time;
+            if (now < _nextScan) return;
+            _nextScan = now + 2f;
+
+            string scene = "?";
+            try { scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name; } catch { }
+
+            var cams = Camera.allCameras;
+            int n = cams?.Length ?? 0;
+            for (int i = 0; i < n && i < 12; i++)
+            {
+                var cam = cams[i];
+                if (cam == null) continue;
+                CameraDump.DumpCamera(cam.gameObject, $"scan[{i}] scene={scene}");
+            }
+
+            var fps = GameObject.Find("FPS Camera RS");
+            if (fps == null) fps = GameObject.Find("FPS Camera");
+            if (fps != null)
+            {
+                CameraDump.DumpCamera(fps, $"scan/find scene={scene}");
+                RenderStackDump.Dump(fps, $"scan/find scene={scene}");
+            }
+
+            CameraDump.ActiveVolumes($"scan scene={scene}");
+
+            if (++_scans <= 10 && n > 0)
+                DiagRefs.Log.LogInfo($"[diag] scan #{_scans}: scene='{scene}' cameras={n}");
+        }
+        catch { }
     }
 }
 
