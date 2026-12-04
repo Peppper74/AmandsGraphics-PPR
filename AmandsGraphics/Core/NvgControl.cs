@@ -43,7 +43,12 @@ internal static class NvgControl
         return $"tuning={Tuning} noise={Safe(() => effect.NoiseIntensity)} intensity={Safe(() => effect.Intensity)}";
     }
 
-    /// <summary>Pushes tuned values into the material and the setup command buffer of one effect instance.</summary>
+    /// <summary>
+    /// Sets the effect properties and rebuilds its setup command buffer. Measured: the client never
+    /// calls the setters nor ApplySettings/RebuildSetupCommandBuffer during a raid, so the buffer keeps
+    /// whatever values it was built with — the only way to change them is to write the properties and
+    /// rebuild the buffer ourselves.
+    /// </summary>
     public static void Push(NightVision effect)
     {
         if (!Tuning || effect == null) return;
@@ -52,46 +57,38 @@ internal static class NvgControl
         float intensity = Plugin.AmandsPlugin.NvgIntensity != null ? Plugin.AmandsPlugin.NvgIntensity.Value : 1f;
         bool useNoise = Plugin.AmandsPlugin.NvgUseNoise == null || Plugin.AmandsPlugin.NvgUseNoise.Value;
 
-        int noiseId, intensityId, noiseScaleId;
+        string result = null;
         try
         {
-            noiseId = NightVision.NoiseIntensityId;
-            intensityId = NightVision.IntensityId;
-            noiseScaleId = NightVision.NoiseScaleId;
+            effect.NoiseIntensity = noise;
+            effect.Intensity = intensity;
+            effect.UseNoise = useNoise;
+            result = $"noise={Safe(() => effect.NoiseIntensity)} intensity={Safe(() => effect.Intensity)}";
         }
         catch (Exception ex)
         {
-            ALog.Warn($"[ags] nvg shader ids failed: {ex.GetType().Name}");
+            ALog.Warn($"[ags] nvg property write failed: {ex.GetType().Name}: {ex.Message}");
             return;
         }
 
-        try
-        {
-            var material = effect._material;
-            if (material != null)
-            {
-                material.SetFloat(noiseId, noise);
-                material.SetFloat(intensityId, intensity);
-                material.SetFloat(noiseScaleId, useNoise ? 1f : 0f);
-            }
-        }
-        catch (Exception ex) { ALog.Warn($"[ags] nvg material write failed: {ex.GetType().Name}"); }
+        try { effect.ApplySettings(); }
+        catch (Exception ex) { ALog.Warn($"[ags] nvg ApplySettings failed: {ex.GetType().Name}"); }
 
         try
         {
-            CommandBuffer buffer = effect._setupCommandBuffer;
-            if (buffer != null)
-            {
-                // CommandBuffer has no per-material SetFloat; the effect's shader reads these as globals.
-                // Appended after the game's own commands, so these win when the buffer executes.
-                buffer.SetGlobalFloat(noiseId, noise);
-                buffer.SetGlobalFloat(intensityId, intensity);
-                buffer.SetGlobalFloat(noiseScaleId, useNoise ? 1f : 0f);
-            }
+            effect.RebuildSetupCommandBuffer();
+            ALog.Info($"[ags] nvg pushed: {result} (buffer rebuilt)");
         }
-        catch (Exception ex) { ALog.Warn($"[ags] nvg command buffer write failed: {ex.GetType().Name}"); }
+        catch (Exception ex)
+        {
+            ALog.Warn($"[ags] nvg rebuild failed: {ex.GetType().Name}: {ex.Message}; got {result}");
+        }
+    }
 
-        Note($"noise={noise:0.##} intensity={intensity:0.##}");
+    public static void PushAll()
+    {
+        Push(RenderStackBridge.EffectAs<NightVision>(RenderStackBridge.MainRenderer(), typeof(NightVision)));
+        Push(RenderStackBridge.EffectAs<NightVision>(RenderStackBridge.OpticRenderer(), typeof(NightVision)));
     }
 
     private static void Note(string what)

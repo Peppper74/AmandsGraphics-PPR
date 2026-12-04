@@ -48,7 +48,11 @@ public sealed class GraphicsController : MonoBehaviour
             if (_reapplyPending && Time.time >= _reapplyAt)
             {
                 _reapplyPending = false;
-                if (_graphicsMode) SetMode(true, "config change");
+                if (_graphicsMode)
+                {
+                    SetMode(true, "config change");
+                    if (NvgControl.Tuning) NvgControl.PushAll();
+                }
             }
 
             // cheap heartbeat: proves the controller runs and whether the renderer is resolvable yet
@@ -153,5 +157,7 @@ public sealed class GraphicsController : MonoBehaviour
 
         NvgControl.SetTuning(want, out var detail);
         ALog.Info($"[ags] nvg: {detail}");
+
+        if (want) NvgControl.PushAll();
     }
 }
