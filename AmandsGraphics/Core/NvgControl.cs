@@ -6,10 +6,12 @@ namespace AmandsGraphics.Core;
 /// <summary>
 /// Night vision tuning (4.1 NVGNoiseIntensity / NVGAmbientContrast / NVGMoonLightIntensity).
 ///
-/// In 1.3.5 NVG is a RenderStack image effect on both the main and the optic camera, and it exposes
-/// plain properties (NoiseIntensity / Intensity / UseNoise / CurrentColor) rather than a VolumeValue.
-/// The effect only renders while the player wears NVGs, so writing its values is safe at any time —
-/// the original values are captured once and restored when the feature is switched off.
+/// In 1.3.5 NVG is a RenderStack image effect on the main and optic cameras. Two things matter here:
+///  - `IsEnabled` is true even when the player is not wearing NVGs, so activity must be read from the
+///    private `_isEnabled` flag; tuning while it is false does nothing visible;
+///  - the game refreshes the effect when NVGs are equipped, so the values are re-applied on the frame
+///    the effect becomes active instead of only on the mode/config toggle.
+/// Original values are captured once and restored whenever the feature is off or NVGs are down.
 /// </summary>
 internal static class NvgControl
 {
@@ -17,75 +19,80 @@ internal static class NvgControl
     private static float _noise, _intensity;
     private static bool _useNoise;
 
-    private static NightVision _main;
-    private static NightVision _optic;
+    private static bool? _lastApplied;
 
-    public static bool Apply(bool on, out string detail)
+    /// <summary>Called every frame from the controller.</summary>
+    public static void Update(bool graphicsMode)
     {
-        detail = null;
+        var config = Plugin.AmandsPlugin.NvgEnabled;
+        bool wantTuning = graphicsMode && config != null && config.Value;
 
-        _main = RenderStackBridge.EffectAs<NightVision>(RenderStackBridge.MainRenderer(), typeof(NightVision));
-        _optic = RenderStackBridge.EffectAs<NightVision>(RenderStackBridge.OpticRenderer(), typeof(NightVision));
+        var main = RenderStackBridge.EffectAs<NightVision>(RenderStackBridge.MainRenderer(), typeof(NightVision));
+        var optic = RenderStackBridge.EffectAs<NightVision>(RenderStackBridge.OpticRenderer(), typeof(NightVision));
+        var target = main ?? optic;
+        if (target == null) return;
 
-        if (_main == null && _optic == null)
-        {
-            detail = "NightVision effect absent on both cameras";
-            return false;
-        }
+        if (!_baseline) Capture(target);
 
-        var target = _main ?? _optic;
+        bool active;
+        try { active = target._isEnabled; }
+        catch { return; }
 
-        if (!_baseline)
-        {
-            try
-            {
-                _noise = target.NoiseIntensity;
-                _intensity = target.Intensity;
-                _useNoise = target.UseNoise;
-                _baseline = true;
-                ALog.Info($"[ags] nvg baseline: noise={_noise:0.##} intensity={_intensity:0.##} useNoise={_useNoise}");
-            }
-            catch (Exception ex)
-            {
-                ALog.Warn($"[ags] nvg baseline read failed: {ex.GetType().Name}: {ex.Message}");
-            }
-        }
+        bool applyTuned = wantTuning && active;
+        if (_lastApplied == applyTuned) return;
+        _lastApplied = applyTuned;
 
-        float noiseValue = on && Plugin.AmandsPlugin.NvgNoiseIntensity != null
+        float noise = applyTuned && Plugin.AmandsPlugin.NvgNoiseIntensity != null
             ? Plugin.AmandsPlugin.NvgNoiseIntensity.Value : _noise;
-        float intensityValue = on && Plugin.AmandsPlugin.NvgIntensity != null
+        float intensity = applyTuned && Plugin.AmandsPlugin.NvgIntensity != null
             ? Plugin.AmandsPlugin.NvgIntensity.Value : _intensity;
-        bool useNoiseValue = on && Plugin.AmandsPlugin.NvgUseNoise != null
+        bool useNoise = applyTuned && Plugin.AmandsPlugin.NvgUseNoise != null
             ? Plugin.AmandsPlugin.NvgUseNoise.Value : _useNoise;
 
         string error = null;
-        foreach (var effect in new[] { _main, _optic })
+        foreach (var effect in new[] { main, optic })
         {
             if (effect == null) continue;
             try
             {
-                effect.NoiseIntensity = noiseValue;
-                effect.Intensity = intensityValue;
-                effect.UseNoise = useNoiseValue;
+                effect.NoiseIntensity = noise;
+                effect.Intensity = intensity;
+                effect.UseNoise = useNoise;
             }
             catch (Exception ex) { error = ex.GetType().Name + ": " + ex.Message; }
         }
 
-        string state = "?";
-        try { state = $"enabled={target.IsEnabled}"; } catch { }
-
-        detail = $"noise={noiseValue:0.##} intensity={intensityValue:0.##} useNoise={useNoiseValue} {state}"
-               + (error != null ? $" error={error}" : "");
-        return error == null;
+        ALog.Info($"[ags] nvg {(applyTuned ? "tuned" : "restored")}: active={active} noise={noise:0.##} intensity={intensity:0.##} useNoise={useNoise}"
+               + (error != null ? $" error={error}" : ""));
     }
 
-    /// <summary>Current NVG values for the heartbeat log.</summary>
+    private static void Capture(NightVision target)
+    {
+        try
+        {
+            _noise = target.NoiseIntensity;
+            _intensity = target.Intensity;
+            _useNoise = target.UseNoise;
+            _baseline = true;
+            ALog.Info($"[ags] nvg baseline: noise={_noise:0.##} intensity={_intensity:0.##} useNoise={_useNoise}");
+        }
+        catch (Exception ex)
+        {
+            ALog.Warn($"[ags] nvg baseline read failed: {ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
     public static string Describe()
     {
         var effect = RenderStackBridge.EffectAs<NightVision>(RenderStackBridge.MainRenderer(), typeof(NightVision));
         if (effect == null) return "no-effect";
 
-        try { return $"noise={effect.NoiseIntensity:0.##} intensity={effect.Intensity:0.##} on={effect.IsEnabled}"; }
+        try
+        {
+            string active;
+            try { active = effect._isEnabled.ToString(); } catch { active = "?"; }
+            return $"noise={effect.NoiseIntensity:0.##} intensity={effect.Intensity:0.##} active={active}";
+        }
         catch { return "?"; }
     }
 }

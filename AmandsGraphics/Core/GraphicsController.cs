@@ -42,6 +42,7 @@ public sealed class GraphicsController : MonoBehaviour
 
             // aim-dependent effects have to run every frame; they no-op unless the mode is on
             SurroundDofFeature.Update(_graphicsMode);
+            NvgControl.Update(_graphicsMode);
 
             // a config edit while the mode is on re-applies everything (debounced)
             if (_reapplyPending && Time.time >= _reapplyAt)
@@ -55,7 +56,7 @@ public sealed class GraphicsController : MonoBehaviour
             {
                 _nextStatusLog = Time.time + 30f;
                 var renderer = RenderStackBridge.MainRenderer();
-                ALog.Info($"[ags] status: mode={_graphicsMode} renderer={(renderer != null ? "ready" : "none")} renderers={RenderStackBridge.RendererCount()} motionblur={MotionBlurFeature.Describe()}");
+                ALog.Info($"[ags] status: mode={_graphicsMode} renderer={(renderer != null ? "ready" : "none")} renderers={RenderStackBridge.RendererCount()} motionblur={MotionBlurFeature.Describe()} nvg={NvgControl.Describe()}");
             }
         }
         catch (Exception ex)
@@ -136,11 +137,7 @@ public sealed class GraphicsController : MonoBehaviour
 
         try
         {
-            bool nvg = on && AmandsPlugin.NvgEnabled != null && AmandsPlugin.NvgEnabled.Value;
-            if (NvgControl.Apply(nvg, out var detail))
-                ALog.Info($"[ags] nvg({(nvg ? "on" : "off")}): {detail}");
-            else
-                ALog.Warn($"[ags] nvg NOT applied: {detail}");
+            NvgControl.Update(on);
         }
         catch (Exception ex) { ALog.Warn($"[ags] nvg failed: {ex.GetType().Name}: {ex.Message}"); }
     }
