@@ -157,6 +157,15 @@ public sealed class GraphicsController : MonoBehaviour
             UpdateNvgMode();
         }
         catch (Exception ex) { ALog.Warn($"[ags] nvg failed: {ex.GetType().Name}: {ex.Message}"); }
+
+        try
+        {
+            if (WorldSettings.Apply(on, out var worldDetail))
+                ALog.Info($"[ags] world({(on ? "on" : "off")}): {worldDetail}");
+            else
+                ALog.Warn($"[ags] world NOT applied: {worldDetail}");
+        }
+        catch (Exception ex) { ALog.Warn($"[ags] world failed: {ex.GetType().Name}: {ex.Message}"); }
     }
 
     /// <summary>

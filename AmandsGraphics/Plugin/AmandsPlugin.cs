@@ -52,6 +52,10 @@ public sealed class AmandsPlugin : BasePlugin
     public static ConfigEntry<float> PainkillerSaturation;
     public static ConfigEntry<bool> PainEnabled;
 
+    public static ConfigEntry<float> FogLevel;
+    public static ConfigEntry<bool> MysticalGlow;
+    public static ConfigEntry<float> MysticalGlowIntensity;
+
     public override void Load()
     {
         Logger = Log;
@@ -123,6 +127,13 @@ public sealed class AmandsPlugin : BasePlugin
             new ConfigDescription("Colour kept while the painkiller is active", new AcceptableValueRange<float>(0f, 1f)));
         PainEnabled = Config.Bind("Effects", "Pain", false,
             "Suppress the radial blur that fires when taking damage (4.1 HealthEffectPain)");
+
+        FogLevel = Config.Bind("World", "Fog Level", 0f,
+            new ConfigDescription("Added to the map's base fog (LevelSettings.ZeroLevel)", new AcceptableValueRange<float>(-5f, 5f)));
+        MysticalGlow = Config.Bind("World", "Mystical Glow", false,
+            "Bright sky glow on the map (4.1 MysticalGlow)");
+        MysticalGlowIntensity = Config.Bind("World", "Mystical Glow Intensity", 1f,
+            new ConfigDescription("", new AcceptableValueRange<float>(0f, 5f)));
 
         try
         {
