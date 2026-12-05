@@ -56,6 +56,10 @@ public sealed class AmandsPlugin : BasePlugin
     public static ConfigEntry<bool> MysticalGlow;
     public static ConfigEntry<float> MysticalGlowIntensity;
 
+    public static ConfigEntry<bool> FlashlightEnabled;
+    public static ConfigEntry<float> FlashlightRange;
+    public static ConfigEntry<float> FlashlightIntensity;
+
     public override void Load()
     {
         Logger = Log;
@@ -135,6 +139,13 @@ public sealed class AmandsPlugin : BasePlugin
         MysticalGlowIntensity = Config.Bind("World", "Mystical Glow Intensity", 1f,
             new ConfigDescription("", new AcceptableValueRange<float>(0f, 5f)));
 
+        FlashlightEnabled = Config.Bind("Flashlight", "Enabled", false,
+            "Override tactical flashlight range/intensity (4.1 Flashlight)");
+        FlashlightRange = Config.Bind("Flashlight", "Range", 0f,
+            new ConfigDescription("0 keeps the vanilla range", new AcceptableValueRange<float>(0f, 200f)));
+        FlashlightIntensity = Config.Bind("Flashlight", "Intensity", 0f,
+            new ConfigDescription("0 keeps the vanilla intensity", new AcceptableValueRange<float>(0f, 20f)));
+
         try
         {
             ClassInjector.RegisterTypeInIl2Cpp<GraphicsController>();
@@ -168,6 +179,7 @@ public sealed class AmandsPlugin : BasePlugin
         TryEnable(new PainkillerAddPatch(), "DesaturateMaskAccumulator.AddEffect");
         TryEnable(new PainkillerDeletePatch(), "DesaturateMaskAccumulator.DeleteEffect");
         TryEnable(new PainTogglePatch(), "CC_RadialBlurAccumulator.Toggle");
+        TryEnable(new FlashlightPatch(), "TacticalComboVisualController.UpdateBeams");
 
         Logger.LogInfo("[ags] ready");
     }
