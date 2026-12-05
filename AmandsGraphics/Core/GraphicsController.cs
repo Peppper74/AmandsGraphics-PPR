@@ -53,6 +53,7 @@ public sealed class GraphicsController : MonoBehaviour
             // aim-dependent effects have to run every frame; they no-op unless the mode is on
             SurroundDofFeature.Update(_graphicsMode);
             UpdateNvgMode();
+            Hud.Update();
 
             // a config edit while the mode is on re-applies everything (debounced)
             if (_reapplyPending && Time.time >= _reapplyAt)
@@ -96,6 +97,8 @@ public sealed class GraphicsController : MonoBehaviour
             ALog.Info($"[ags] graphics {(on ? "ON" : "OFF")} ({reason}); motionblur({(motionBlurOn ? "on" : "off")}): {detail}");
         else
             ALog.Warn($"[ags] graphics {(on ? "ON" : "OFF")} ({reason}); motionblur NOT applied: {detail}");
+
+        Hud.Show(on ? "AMANDS ON" : "AMANDS OFF");
 
         // DOF only when explicitly enabled: a static DOF with default lens values blurs the whole frame
         bool dofOn = on && (AmandsPlugin.DOFEnabled != null && AmandsPlugin.DOFEnabled.Value);
