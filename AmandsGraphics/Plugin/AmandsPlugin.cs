@@ -176,8 +176,6 @@ public sealed class AmandsPlugin : BasePlugin
 
         TryEnable(new PlayerInitPatch(), "Player.Init");
         TryEnable(new OpticSightPatch(), "OpticSight.OnEnable");
-        TryEnable(new PainkillerAddPatch(), "DesaturateMaskAccumulator.AddEffect");
-        TryEnable(new PainkillerDeletePatch(), "DesaturateMaskAccumulator.DeleteEffect");
         TryEnable(new PainTogglePatch(), "CC_RadialBlurAccumulator.Toggle");
         TryEnable(new FlashlightPatch(), "TacticalComboVisualController.UpdateBeams");
 

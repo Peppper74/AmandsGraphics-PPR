@@ -169,6 +169,16 @@ public sealed class GraphicsController : MonoBehaviour
                 ALog.Warn($"[ags] world NOT applied: {worldDetail}");
         }
         catch (Exception ex) { ALog.Warn($"[ags] world failed: {ex.GetType().Name}: {ex.Message}"); }
+
+        try
+        {
+            bool painkiller = on && AmandsPlugin.PainkillerEnabled != null && AmandsPlugin.PainkillerEnabled.Value;
+            if (PainkillerControl.Apply(painkiller, out var detail))
+                ALog.Info($"[ags] painkiller({(painkiller ? "on" : "off")}): {detail}");
+            else
+                ALog.Warn($"[ags] painkiller NOT applied: {detail}");
+        }
+        catch (Exception ex) { ALog.Warn($"[ags] painkiller failed: {ex.GetType().Name}: {ex.Message}"); }
     }
 
     /// <summary>
