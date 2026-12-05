@@ -135,9 +135,9 @@ public sealed class AmandsPlugin : BasePlugin
         FogLevel = Config.Bind("World", "Fog Level", 0f,
             new ConfigDescription("Added to the map's base fog (LevelSettings.ZeroLevel)", new AcceptableValueRange<float>(-5f, 5f)));
         MysticalGlow = Config.Bind("World", "Mystical Glow", false,
-            "Bright sky glow on the map (4.1 MysticalGlow)");
-        MysticalGlowIntensity = Config.Bind("World", "Mystical Glow Intensity", 1f,
-            new ConfigDescription("", new AcceptableValueRange<float>(0f, 5f)));
+            "Lift the map ambient colour (LevelSettings.SkyColor). Affects the whole scene, not just the sky.");
+        MysticalGlowIntensity = Config.Bind("World", "Mystical Glow Intensity", 0.35f,
+            new ConfigDescription("0 = vanilla ambient, 1 = fully white", new AcceptableValueRange<float>(0f, 1f)));
 
         FlashlightEnabled = Config.Bind("Flashlight", "Enabled", false,
             "Override tactical flashlight range/intensity (4.1 Flashlight)");

@@ -71,8 +71,12 @@ internal static class WorldSettings
             if (glow)
             {
                 float intensity = Plugin.AmandsPlugin.MysticalGlowIntensity != null
-                    ? Plugin.AmandsPlugin.MysticalGlowIntensity.Value : 1f;
-                settings.SkyColor = Color.white * intensity;
+                    ? Plugin.AmandsPlugin.MysticalGlowIntensity.Value : 0.35f;
+
+                // SkyColor is the ambient colour, not a sky texture: blend from the map's own colour
+                // towards white so a small value slightly lifts the scene instead of flooding it
+                float t = Mathf.Clamp01(intensity);
+                settings.SkyColor = Color.Lerp(_baseSkyColor, Color.white, t);
             }
             else
             {
