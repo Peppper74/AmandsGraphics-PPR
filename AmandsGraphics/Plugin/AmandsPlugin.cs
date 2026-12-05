@@ -177,6 +177,7 @@ public sealed class AmandsPlugin : BasePlugin
         TryEnable(new PlayerInitPatch(), "Player.Init");
         TryEnable(new OpticSightPatch(), "OpticSight.OnEnable");
         TryEnable(new PainTogglePatch(), "CC_RadialBlurAccumulator.Toggle");
+        TryEnable(new PlayerDamagedPatch(), "EffectsController.OnPlayerDamaged");
         TryEnable(new FlashlightPatch(), "TacticalComboVisualController.UpdateBeams");
 
         Logger.LogInfo("[ags] ready");

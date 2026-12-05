@@ -17,6 +17,7 @@ namespace AmandsGraphics.Core;
 internal static class PainkillerControl
 {
     private static bool _baseline;
+    private static bool _restored;
     private static float _baseHealth;
 
     public static bool Apply(bool on, out string detail)
@@ -47,8 +48,16 @@ internal static class PainkillerControl
         float saturation = Plugin.AmandsPlugin.PainkillerSaturation != null
             ? Mathf.Clamp01(Plugin.AmandsPlugin.PainkillerSaturation.Value) : 1f;
 
+        if (!on && _restored)
+        {
+            // already put the vanilla value back; leave it alone so the game can drive it again
+            detail = $"health={staged.HealthDesaturate:0.##} (base {_baseHealth:0.##}) untouched";
+            return true;
+        }
+
         staged.Enabled = true;
         staged.HealthDesaturate = on ? saturation : _baseHealth;
+        _restored = !on;
         value.Staged = staged;
 
         string applyError = null;
