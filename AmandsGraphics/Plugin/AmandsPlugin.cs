@@ -48,6 +48,10 @@ public sealed class AmandsPlugin : BasePlugin
     public static ConfigEntry<float> NvgIntensity;
     public static ConfigEntry<bool> NvgUseNoise;
 
+    public static ConfigEntry<bool> PainkillerEnabled;
+    public static ConfigEntry<float> PainkillerSaturation;
+    public static ConfigEntry<bool> PainEnabled;
+
     public override void Load()
     {
         Logger = Log;
@@ -113,6 +117,13 @@ public sealed class AmandsPlugin : BasePlugin
             new ConfigDescription("Overall NVG brightness", new AcceptableValueRange<float>(0.2f, 3f)));
         NvgUseNoise = Config.Bind("NVG", "Use Noise", true, "");
 
+        PainkillerEnabled = Config.Bind("Effects", "Painkiller", false,
+            "Keep colour while under painkillers (4.1 HealthEffectPainkiller)");
+        PainkillerSaturation = Config.Bind("Effects", "Painkiller Saturation", 1f,
+            new ConfigDescription("Colour kept while the painkiller is active", new AcceptableValueRange<float>(0f, 1f)));
+        PainEnabled = Config.Bind("Effects", "Pain", false,
+            "Suppress the radial blur that fires when taking damage (4.1 HealthEffectPain)");
+
         try
         {
             ClassInjector.RegisterTypeInIl2Cpp<GraphicsController>();
@@ -143,6 +154,9 @@ public sealed class AmandsPlugin : BasePlugin
 
         TryEnable(new PlayerInitPatch(), "Player.Init");
         TryEnable(new OpticSightPatch(), "OpticSight.OnEnable");
+        TryEnable(new PainkillerAddPatch(), "DesaturateMaskAccumulator.AddEffect");
+        TryEnable(new PainkillerDeletePatch(), "DesaturateMaskAccumulator.DeleteEffect");
+        TryEnable(new PainTogglePatch(), "CC_RadialBlurAccumulator.Toggle");
 
         Logger.LogInfo("[ags] ready");
     }
