@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <LangVersion>latest</LangVersion>
-    <Version>1.7.0</Version>
+    <Version>2.0.0</Version>
     <PluginGuid>com.Amanda.Graphics</PluginGuid>
     <PluginName>Amands's Graphics</PluginName>
     <!-- Install root. Override with -p:SPTPath=D:\... for another install. -->
@@ -14,19 +14,6 @@
 
   <ItemGroup>
     <Using Include="BepInEx.Unity.IL2CPP.Configuration" />
-  </ItemGroup>
-
-  <!-- Stage 0: only the diagnostic build compiles. Ported files come back one at a time. -->
-  <ItemGroup>
-    <Compile Remove="AmandsGraphicsClass.cs" />
-    <Compile Remove="AmandsGraphicsPlugin.cs" />
-    <Compile Remove="AmandsHitEffectClass.cs" />
-    <Compile Remove="AmandsToggleText.cs" />
-    <Compile Remove="ConfigurationManagerAttributes.cs" />
-    <Compile Remove="Enums/**/*.cs" />
-    <Compile Remove="Patches/**/*.cs" />
-    <!-- stage-0 diagnostics kept in the repo as a reference, not compiled (its GUID would clash) -->
-    <Compile Remove="Diag/**/*.cs" />
   </ItemGroup>
 
   <ItemGroup>
