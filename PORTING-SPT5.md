@@ -121,6 +121,32 @@ HBAO — `HbaoSettings` + `QualityPreset`.
 7. Вернуть файлы в компиляцию по одному, начиная с тех, где нет PPv2 (`NightVision`, туман, небо,
    Prism-tonemap, фонарики, painkiller).
 
+## Состояние порта (этап 1 + 2 выполнены)
+
+Работает в игре и подтверждено пользователем:
+
+| Фича | Механизм в 1.3.5 |
+|---|---|
+| Motion Blur | `MotionBlur.VolumeValue` (Stage/Staged/ApplyStaged), своя настройка |
+| Surround DOF | `DepthOfField` на MainCamera: включается только в оптике (zoom ≥ порога, вес прицела ≥ 0.8), фокус по рейкасту, плавная сила |
+| Bloom / Sharpen / Tonemapping / Vintage | соответствующие image effects, значения из конфига |
+| HBAO | фича `HbaoFeature` (не компонент) → `HbaoSettings` |
+| NVG | свойства + shader keyword + своя пересборка `RebuildSetupCommandBuffer`; baseline восстанавливается |
+| Painkiller / Pain | аккумуляторы `EffectsController` (Add/DeleteEffect, Toggle) |
+| Fog / MysticalGlow | `LevelSettings.ZeroLevel` / `SkyColor` по таблице объектов карт |
+| HUD «AMANDS ON» | собственный overlay-canvas с TMP |
+| Фонарики | `TacticalComboVisualController._lights` |
+
+Осознанно не портировано:
+
+- **Optic DOF** — на оптической камере нет `DepthOfField`; создать его можно только через
+  `new DepthOfField(ImageEffectContext, DepthOfFieldProfile)` с контекстом чужой камеры и добавлением
+  в живой стек. Риск краша не оправдан ради одного эффекта.
+- **UI DOF** — штатный `InventoryBlur` игра анимирует сама каждый кадр; внешняя запись перетирается,
+  а собственного смысла сверх ванильного размытия инвентаря нет.
+- **MBOIT_Scattering** — компонент мёртв; туман покрыт через `LevelSettings.ZeroLevel` (фича
+  `Scattering` даёт тот же визуальный параметр).
+
 ## Этап 2: PPv2-фичи на RenderStack
 
 MotionBlur, Surround DOF, UI DOF, Optic DOF, Chromatic aberration (hit) — переписать на
